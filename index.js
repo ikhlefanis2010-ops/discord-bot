@@ -105,7 +105,9 @@ if (badWords.some(word => {
   }
 
 });
-let statsStarted = false;
+
+
+
 client.once("ready", async () => {
   const guild = client.guilds.cache.get(GUILD_ID);
   if (!guild) return;
@@ -113,64 +115,53 @@ client.once("ready", async () => {
   const category = guild.channels.cache.get(STATS_CATEGORY_ID);
   if (!category) return;
 
-
   const updateStats = async () => {
+    try {
+      await guild.members.fetch({ withPresences: true });
 
-    const members = guild.memberCount;
-    const bots = guild.members.cache.filter(m => m.user.bot).size;
-    const online = guild.members.cache.filter(
-  m => m.presence && m.presence.status !== "offline"
-).size;
+      const members = guild.memberCount;
+      const bots = guild.members.cache.filter(m => m.user.bot).size;
+      const online = guild.members.cache.filter(
+        m => m.presence && m.presence.status !== "offline"
+      ).size;
 
+      const stats = [
+        { key: "Members:", name: `👥 Members: ${members}` },
+        { key: "Online:", name: `🟢 Online: ${online}` },
+        { key: "Bots:", name: `🤖 Bots: ${bots}` }
+      ];
 
-    const channels = [
-      {
-        name: `👥 Members: ${members}`,
-        id: "members"
-      },
-      {
-        name: `🟢 Online: ${online}`,
-        id: "online"
-      },
-      {
-        name: `🤖 Bots: ${bots}`,
-        id: "bots"
-      }
-    ];
+      for (const stat of stats) {
+        let channel = guild.channels.cache.find(
+          c => c.parentId === category.id &&
+          c.type === ChannelType.GuildVoice &&
+          c.name.includes(stat.key)
+        );
 
-
-    for (const stat of channels) {
-
-      let channel = guild.channels.cache.find(
-        c => c.name.startsWith(stat.id)
-      );
-
-      if (!channel) {
-        channel = await guild.channels.create({
-          name: `${stat.id} ${stat.name}`,
-          type: ChannelType.GuildVoice,
-          parent: category.id,
-          permissionOverwrites: [
-            {
-              id: guild.id,
-              deny: ["Connect"]
-            }
-          ]
-        });
+        if (!channel) {
+          channel = await guild.channels.create({
+            name: stat.name,
+            type: ChannelType.GuildVoice,
+            parent: category.id,
+            permissionOverwrites: [
+              { id: guild.id, deny: ["Connect"] }
+            ]
+          });
+        } else if (channel.name !== stat.name) {
+          await channel.setName(stat.name);
+        }
       }
 
-      await channel.setName(`${stat.id} ${stat.name}`);
+      console.log(`STATS UPDATED: ${members} | ${online} | ${bots}`);
+    } catch (error) {
+      console.error("Stats error:", error);
     }
-
   };
 
-
-  
-  updateStats();
-
+  await updateStats();
   setInterval(updateStats, 60000);
-
 });
+
 const VOICE_CHANNELS_NOTIFY = [
   "1525137672996261948",
   "1525137971353751656",
