@@ -117,7 +117,11 @@ client.once("ready", async () => {
 
   const updateStats = async () => {
     try {
-      await guild.members.fetch({ withPresences: true });
+      const members = guild.memberCount;
+const bots = guild.members.cache.filter(m => m.user.bot).size;
+const online = guild.members.cache.filter(
+  m => m.presence && m.presence.status !== "offline"
+).size;
 
       const members = guild.memberCount;
       const bots = guild.members.cache.filter(m => m.user.bot).size;
