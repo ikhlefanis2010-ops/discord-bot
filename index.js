@@ -497,9 +497,9 @@ client.on("interactionCreate", async interaction => {
       const channels = await guild.channels.fetch();
 
       const existing = channels.find(channel =>
-        channel.parentId === category.id &&
-        channel.topic === `RAVEN_OWNER:${interaction.user.id}`
-      );
+  channel?.parentId === category.id &&
+  channel?.topic === `RAVEN_OWNER:${interaction.user.id}`
+);
 
       if (existing) {
         return interaction.editReply(
