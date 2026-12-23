@@ -29,32 +29,24 @@ const client = new Client({
 });
 
 const GUILD_ID = "1584311164928532604";
-const CHANNEL_ID = "1525116780979294250";
+const CHANNEL_ID = "1585149100947406918";
 const STATS_CATEGORY_ID = "1526330699517526158";
 
 client.once("ready", async () => {
     console.log(`Logged in as ${client.user.tag}`);
     console.log("BOT ID:", client.user.id);
 
-    console.log("BOT ID:", client.user.id);
-console.log("SERVERS:", client.guilds.cache.map(g => `${g.name} - ${g.id}`));
-
-const guild = await client.guilds.fetch(GUILD_ID).catch(error => {
-    console.log("GUILD ERROR:", error.message);
-    return null;
-});
-
-    if (!guild) {
-        console.log("Guild not found!");
-        return;
-    }
-
     try {
-        await guild.members.fetch();
+        const guild = await client.guilds.fetch(GUILD_ID);
+
+        if (!guild) {
+            console.log("GUILD NOT FOUND!");
+            return;
+        }
 
         const channel = await guild.channels.fetch(CHANNEL_ID);
 
-        if (!channel) {
+        if (!channel || !channel.isVoiceBased()) {
             console.log("VOICE CHANNEL NOT FOUND!");
             return;
         }
@@ -66,15 +58,22 @@ const guild = await client.guilds.fetch(GUILD_ID).catch(error => {
             selfDeaf: false
         });
 
-        await entersState(connection, VoiceConnectionStatus.Ready, 30000);
+        connection.on("error", error => {
+            console.error("VOICE CONNECTION ERROR:", error);
+        });
 
-        console.log("SUCCESS: Bot connected to voice!");
+        await entersState(
+            connection,
+            VoiceConnectionStatus.Ready,
+            30000
+        );
+
+        console.log("SUCCESS: Connected to RAVEN voice!");
 
     } catch (error) {
         console.error("VOICE ERROR:", error);
     }
 });
-
 const badWords = [
   "nami",
   "97boun",
