@@ -36,7 +36,13 @@ client.once("ready", async () => {
     console.log(`Logged in as ${client.user.tag}`);
     console.log("BOT ID:", client.user.id);
 
-    const guild = await client.guilds.fetch(GUILD_ID).catch(() => null);
+    console.log("BOT ID:", client.user.id);
+console.log("SERVERS:", client.guilds.cache.map(g => `${g.name} - ${g.id}`));
+
+const guild = await client.guilds.fetch(GUILD_ID).catch(error => {
+    console.log("GUILD ERROR:", error.message);
+    return null;
+});
 
     if (!guild) {
         console.log("Guild not found!");
