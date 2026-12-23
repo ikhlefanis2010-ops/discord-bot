@@ -52,11 +52,20 @@ client.once("ready", async () => {
         }
 
         const connection = joinVoiceChannel({
-            channelId: channel.id,
-            guildId: guild.id,
-            adapterCreator: guild.voiceAdapterCreator,
-            selfDeaf: false
-        });
+    channelId: channel.id,
+    guildId: guild.id,
+    adapterCreator: guild.voiceAdapterCreator,
+    selfDeaf: false,
+    debug: true
+});
+
+connection.on("debug", message => {
+    console.log("[VOICE DEBUG]", message);
+});
+
+connection.on("stateChange", (oldState, newState) => {
+    console.log("[VOICE STATE]", oldState.status, "->", newState.status);
+});
 
         connection.on("error", error => {
             console.error("VOICE CONNECTION ERROR:", error);
