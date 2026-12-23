@@ -607,4 +607,164 @@ client.on("interactionCreate", async interaction => {
     });
   }
 });
+// =====================================
+// RAVEN IMAGE REVIEW SYSTEM
+// =====================================
+
+client.on("messageCreate", async message => {
+  if (message.author.bot) return;
+  if (!message.guild) return;
+
+  // التحقق أن الرسالة داخل تكت RAVEN
+  const topic = message.channel.topic;
+
+  if (!topic || !topic.startsWith("RAVEN_OWNER:")) return;
+
+  // استخراج الصور المرسلة
+  const images = [...message.attachments.values()].filter(file => {
+    const type = (file.contentType || "").toLowerCase();
+    const name = (file.name || "").toLowerCase();
+
+    return type.startsWith("image/") ||
+      /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(name);
+  });
+
+  if (images.length === 0) return;
+
+  try {
+    const embeds = images.slice(0, 10).map(image =>
+      new EmbedBuilder()
+        .setColor("#1877F2")
+        .setTitle("🐦 RAVEN | IMAGE REVIEW")
+        .setDescription(
+          `👤 Submitted by: ${message.author}\n` +
+          `📷 Image received successfully.`
+        )
+        .setImage(image.url)
+        .setFooter({ text: `Submission: ${message.id}` })
+    );
+
+    const buttons = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`raven_review_approve:${message.id}`)
+        .setLabel("APPROVE")
+        .setEmoji("✅")
+        .setStyle(ButtonStyle.Success),
+
+      new ButtonBuilder()
+        .setCustomId(`raven_review_reject:${message.id}`)
+        .setLabel("REJECT")
+        .setEmoji("❌")
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    await message.reply({
+      content: "📋 **RAVEN STAFF — IMAGE REVIEW**",
+      embeds,
+      components: [buttons]
+    });
+
+    console.log("RAVEN IMAGE REVIEW CREATED");
+
+  } catch (error) {
+    console.error("IMAGE REVIEW ERROR:", error);
+  }
+});
+
+// =====================================
+// APPROVE / REJECT BUTTONS
+// =====================================
+
+client.on("interactionCreate", async interaction => {
+  if (!interaction.isButton()) return;
+
+  const [action, submissionId] = interaction.customId.split(":");
+
+  if (
+    action !== "raven_review_approve" &&
+    action !== "raven_review_reject"
+  ) return;
+
+  try {
+    const member = await interaction.guild.members.fetch(
+      interaction.user.id
+    );
+
+    const isStaff =
+      member.roles.cache.has(OWNER_ROLE_ID) ||
+      member.roles.cache.has(DEVELOPER_ROLE_ID);
+
+    if (!isStaff) {
+      return interaction.reply({
+        content: "❌ هذه الأزرار خاصة بالإدارة فقط.",
+        ephemeral: true
+      });
+    }
+
+    const source = await interaction.channel.messages
+      .fetch(submissionId)
+      .catch(() => null);
+
+    if (!source || source.author.bot || source.attachments.size === 0) {
+      return interaction.reply({
+        content: "❌ لم يتم العثور على الصورة الأصلية.",
+        ephemeral: true
+      });
+    }
+
+    const approved = action === "raven_review_approve";
+
+    const embeds = interaction.message.embeds.map(embed =>
+      EmbedBuilder.from(embed)
+        .setTitle(
+          approved
+            ? "✅ APPROVED — RAVEN"
+            : "❌ REJECTED — RAVEN"
+        )
+        .setColor(approved ? "#16A34A" : "#DC2626")
+        .setFooter({
+          text: `Reviewed by ${interaction.user.tag}`
+        })
+    );
+
+    const buttons = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`raven_review_approve:${submissionId}`)
+        .setLabel(approved ? "APPROVED" : "APPROVE")
+        .setStyle(ButtonStyle.Success)
+        .setDisabled(true),
+
+      new ButtonBuilder()
+        .setCustomId(`raven_review_reject:${submissionId}`)
+        .setLabel(approved ? "REJECT" : "REJECTED")
+        .setStyle(ButtonStyle.Danger)
+        .setDisabled(true)
+    );
+
+    await interaction.update({
+      embeds,
+      components: [buttons]
+    });
+
+    await interaction.channel.send(
+      approved
+        ? `✅ ${source.author} — تم قبول الصورة بواسطة ${interaction.user}.`
+        : `❌ ${source.author} — تم رفض الصورة بواسطة ${interaction.user}.`
+    );
+
+    console.log(
+      `RAVEN REVIEW: ${approved ? "APPROVED" : "REJECTED"}`
+    );
+
+  } catch (error) {
+    console.error("REVIEW BUTTON ERROR:", error);
+
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({
+        content: "حدث خطأ أثناء مراجعة الصورة.",
+        ephemeral: true
+      }).catch(() => {});
+    }
+  }
+});
 client.login(process.env.TOKEN);
