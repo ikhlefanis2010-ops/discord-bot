@@ -34,6 +34,7 @@ const STATS_CATEGORY_ID = "1526330699517526158";
 
 client.once("ready", async () => {
     console.log(`Logged in as ${client.user.tag}`);
+    console.log("BOT ID:", client.user.id);
 
     const guild = await client.guilds.fetch(GUILD_ID).catch(() => null);
 
