@@ -11,7 +11,11 @@ function saveDatabase() {
 }
 
 const { Client, GatewayIntentBits, ChannelType } = require('discord.js');
-const { joinVoiceChannel } = require('@discordjs/voice');
+const {
+  joinVoiceChannel,
+  entersState,
+  VoiceConnectionStatus
+} = require('@discordjs/voice');
 
 const client = new Client({
   intents: [
@@ -31,24 +35,38 @@ const STATS_CATEGORY_ID = "1526330699517526158";
 client.once("ready", async () => {
     console.log(`Logged in as ${client.user.tag}`);
 
-    const guild = client.guilds.cache.get(GUILD_ID);
-    await guild.members.fetch();
+    const guild = await client.guilds.fetch(GUILD_ID).catch(() => null);
 
     if (!guild) {
         console.log("Guild not found!");
         return;
     }
 
-    joinVoiceChannel({
-        channelId: CHANNEL_ID,
-        guildId: GUILD_ID,
-        adapterCreator: guild.voiceAdapterCreator,
-        selfDeaf: false,
-    });
+    try {
+        await guild.members.fetch();
 
-    console.log("Bot joined the voice channel!");
+        const channel = await guild.channels.fetch(CHANNEL_ID);
+
+        if (!channel) {
+            console.log("VOICE CHANNEL NOT FOUND!");
+            return;
+        }
+
+        const connection = joinVoiceChannel({
+            channelId: channel.id,
+            guildId: guild.id,
+            adapterCreator: guild.voiceAdapterCreator,
+            selfDeaf: false
+        });
+
+        await entersState(connection, VoiceConnectionStatus.Ready, 30000);
+
+        console.log("SUCCESS: Bot connected to voice!");
+
+    } catch (error) {
+        console.error("VOICE ERROR:", error);
+    }
 });
-
 
 const badWords = [
   "nami",
