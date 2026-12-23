@@ -10,7 +10,16 @@ function saveDatabase() {
   );
 }
 
-const { Client, GatewayIntentBits, ChannelType } = require('discord.js');
+const {
+  Client,
+  GatewayIntentBits,
+  ChannelType,
+  PermissionFlagsBits,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle
+} = require('discord.js');
 const {
   joinVoiceChannel,
   entersState,
@@ -406,5 +415,196 @@ client.on("messageCreate", async (message) => {
 📈 Next Rank: **${next === "MAX" ? "MAX" : next + " minutes"}**`
   );
 }
+});
+// ===============================
+// RAVEN FIVEM TICKET SYSTEM
+// ===============================
+
+const FIVEM_PANEL_CHANNEL_ID = "1585410253296635925";
+const FIVEM_CATEGORY_ID = "1585412227723174070";
+
+const OWNER_ROLE_ID = "1584311165117538457";
+const DEVELOPER_ROLE_ID = "1584311165117538455";
+
+client.once("ready", async () => {
+  try {
+    const panel = await client.channels.fetch(
+      FIVEM_PANEL_CHANNEL_ID
+    );
+
+    if (!panel || !panel.isTextBased()) return;
+
+    const messages = await panel.messages.fetch({ limit: 50 });
+
+    const exists = messages.some(msg =>
+      msg.author.id === client.user.id &&
+      msg.components.some(row =>
+        row.components.some(button =>
+          button.customId === "raven_ticket_open"
+        )
+      )
+    );
+
+    if (exists) return;
+
+    const embed = new EmbedBuilder()
+      .setColor("#1877F2")
+      .setTitle("🐦 RAVEN | FIVEM SUPPORT")
+      .setDescription(
+        "Welcome to RAVEN Support!\n\n" +
+        "اضغط على الزر لفتح تذكرة خاصة بك.\n\n" +
+        "🎫 Private Ticket\n" +
+        "📷 Screenshot Support\n" +
+        "🛠️ Staff Assistance"
+      );
+
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("raven_ticket_open")
+        .setLabel("OPEN TICKET")
+        .setEmoji("🎫")
+        .setStyle(ButtonStyle.Primary)
+    );
+
+    await panel.send({
+      embeds: [embed],
+      components: [row]
+    });
+
+    console.log("RAVEN TICKET PANEL CREATED");
+
+  } catch (error) {
+    console.error("TICKET PANEL ERROR:", error);
+  }
+});
+
+client.on("interactionCreate", async interaction => {
+  if (!interaction.isButton()) return;
+
+  if (interaction.customId === "raven_ticket_open") {
+    await interaction.deferReply({ ephemeral: true });
+
+    try {
+      const guild = interaction.guild;
+      const category = await guild.channels.fetch(
+        FIVEM_CATEGORY_ID
+      );
+
+      if (!category || category.type !== ChannelType.GuildCategory) {
+        return interaction.editReply("Category not found!");
+      }
+
+      const channels = await guild.channels.fetch();
+
+      const existing = channels.find(channel =>
+        channel.parentId === category.id &&
+        channel.topic === `RAVEN_OWNER:${interaction.user.id}`
+      );
+
+      if (existing) {
+        return interaction.editReply(
+          `عندك تكت مفتوح: ${existing}`
+        );
+      }
+
+      const username = interaction.user.username
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "")
+        .slice(0, 16) || "member";
+
+      const ticket = await guild.channels.create({
+        name: `fivem-${username}`,
+        type: ChannelType.GuildText,
+        parent: category.id,
+        topic: `RAVEN_OWNER:${interaction.user.id}`,
+        permissionOverwrites: [
+          {
+            id: guild.id,
+            deny: [PermissionFlagsBits.ViewChannel]
+          },
+          {
+            id: interaction.user.id,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.AttachFiles
+            ]
+          },
+          ...[OWNER_ROLE_ID, DEVELOPER_ROLE_ID].map(id => ({
+            id,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory
+            ]
+          }))
+        ]
+      });
+
+      const embed = new EmbedBuilder()
+        .setColor("#1877F2")
+        .setTitle("🐦 RAVEN SUPPORT")
+        .setDescription(
+          `Welcome ${interaction.user}!\n\n` +
+          "اكتب طلبك هنا وأرفق الصور اللازمة.\n" +
+          "فريق RAVEN سيساعدك."
+        );
+
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId("raven_ticket_close")
+          .setLabel("CLOSE TICKET")
+          .setEmoji("🔒")
+          .setStyle(ButtonStyle.Danger)
+      );
+
+      await ticket.send({
+        content: `${interaction.user}`,
+        embeds: [embed],
+        components: [row]
+      });
+
+      await interaction.editReply(
+        `✅ تم فتح التكت: ${ticket}`
+      );
+
+    } catch (error) {
+      console.error(error);
+      await interaction.editReply("حدث خطأ في فتح التكت.");
+    }
+  }
+
+  if (interaction.customId === "raven_ticket_close") {
+    const channel = interaction.channel;
+    const ownerId = channel.topic?.replace("RAVEN_OWNER:", "");
+
+    const member = await interaction.guild.members.fetch(
+      interaction.user.id
+    );
+
+    const isStaff =
+      member.roles.cache.has(OWNER_ROLE_ID) ||
+      member.roles.cache.has(DEVELOPER_ROLE_ID);
+
+    if (interaction.user.id !== ownerId && !isStaff) {
+      return interaction.reply({
+        content: "❌ ما عندك صلاحية.",
+        ephemeral: true
+      });
+    }
+
+    await channel.permissionOverwrites.edit(ownerId, {
+      SendMessages: false,
+      AttachFiles: false
+    });
+
+    await channel.send("🔒 تم إغلاق التكت.");
+
+    await interaction.reply({
+      content: "✅ تم إغلاق التكت.",
+      ephemeral: true
+    });
+  }
 });
 client.login(process.env.TOKEN);
