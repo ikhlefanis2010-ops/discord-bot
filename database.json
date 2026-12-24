@@ -9,5 +9,9 @@
       "voiceMinutes": 1
     }
   },
-  "voiceTime": {}
+  "voiceTime": {
+    "1524690555966062612": {
+      "joinTime": 1798014263035
+    }
+  }
 }

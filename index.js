@@ -25,7 +25,13 @@ const {
   entersState,
   VoiceConnectionStatus
 } = require('@discordjs/voice');
+const OpenAI = require("openai");
+const prism = require("prism-media");
+const { Readable } = require("stream");
 
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -41,6 +47,11 @@ const GUILD_ID = "1584311164928532604";
 const CHANNEL_ID = "1585149100947406918";
 const STATS_CATEGORY_ID = "1526330699517526158";
 
+let voiceConnection = null;
+// RAVEN VOICE AI
+let voiceAIActive = false;
+let voiceAIProcessing = new Set();
+let voiceAIContext = new Map();
 client.once("ready", async () => {
     console.log(`Logged in as ${client.user.tag}`);
     console.log("BOT ID:", client.user.id);
@@ -67,6 +78,8 @@ client.once("ready", async () => {
     selfDeaf: false,
     debug: true
 });
+
+voiceConnection = connection;
 
 connection.on("debug", message => {
     console.log("[VOICE DEBUG]", message);
