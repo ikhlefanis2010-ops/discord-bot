@@ -180,8 +180,14 @@ connection.on("debug", message => {
 
 connection.on("stateChange", (oldState, newState) => {
     console.log("[VOICE STATE]", oldState.status, "->", newState.status);
-});
 
+    if (newState.networking) {
+        console.log(
+            "[VOICE NETWORK]",
+            JSON.stringify(newState.networking.state)
+        );
+    }
+});
         connection.on("error", error => {
             console.error("VOICE CONNECTION ERROR:", error);
         });
