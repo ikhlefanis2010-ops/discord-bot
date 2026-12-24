@@ -26,7 +26,12 @@ const {
 const {
   joinVoiceChannel,
   entersState,
-  VoiceConnectionStatus
+  VoiceConnectionStatus,
+  EndBehaviorType,
+  createAudioPlayer,
+  createAudioResource,
+  AudioPlayerStatus,
+  StreamType
 } = require('@discordjs/voice');
 const OpenAI = require("openai");
 const prism = require("prism-media");
@@ -55,6 +60,9 @@ let voiceConnection = null;
 let voiceAIActive = false;
 let voiceAIProcessing = new Set();
 let voiceAIContext = new Map();
+// RAVEN VOICE AI STATE
+let voiceAIAllowedUsers = new Set();
+let voiceAIPlayer = createAudioPlayer();
 // RAVEN VOICE AI COMMANDS
 const voiceAICommands = [
   new SlashCommandBuilder()
@@ -130,6 +138,12 @@ client.once("ready", async () => {
     adapterCreator: guild.voiceAdapterCreator,
     selfDeaf: false,
     debug: true
+});
+connection.receiver.speaking.on("start", userId => {
+  if (!voiceAIActive) return;
+  if (!voiceAIAllowedUsers.has(userId)) return;
+
+  console.log("RAVEN: Authorized user started speaking:", userId);
 });
 
 voiceConnection = connection;
@@ -564,7 +578,8 @@ client.on("interactionCreate", async interaction => {
       });
     }
 
-    voiceAIActive = true;
+    voiceAIAllowedUsers.add(interaction.user.id);
+voiceAIActive = true;
 
     await interaction.reply({
       content: "🐦 Raven Voice AI is now active. سيتم إعلام الموجودين بأن معالجة الصوت مفعّلة.",
@@ -577,7 +592,8 @@ client.on("interactionCreate", async interaction => {
   }
 
   if (action === "stop") {
-    voiceAIActive = false;
+    voiceAIAllowedUsers.delete(interaction.user.id);
+voiceAIActive = voiceAIAllowedUsers.size > 0;
 
     await interaction.reply({
       content: "🛑 تم إيقاف Raven Voice AI. البوت سيبقى في الروم الصوتي.",
