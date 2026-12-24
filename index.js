@@ -18,7 +18,10 @@ const {
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
-  ButtonStyle
+  ButtonStyle,
+  REST,
+  Routes,
+  SlashCommandBuilder
 } = require('discord.js');
 const {
   joinVoiceChannel,
@@ -29,9 +32,9 @@ const OpenAI = require("openai");
 const prism = require("prism-media");
 const { Readable } = require("stream");
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -52,9 +55,59 @@ let voiceConnection = null;
 let voiceAIActive = false;
 let voiceAIProcessing = new Set();
 let voiceAIContext = new Map();
+// RAVEN VOICE AI COMMANDS
+const voiceAICommands = [
+  new SlashCommandBuilder()
+    .setName("voiceai")
+    .setDescription("RAVEN Voice AI controls")
+    .addSubcommand(sub =>
+      sub.setName("start")
+        .setDescription("Start Raven Voice AI")
+    )
+    .addSubcommand(sub =>
+      sub.setName("stop")
+        .setDescription("Stop Raven Voice AI")
+    )
+    .addSubcommand(sub =>
+      sub.setName("clear")
+        .setDescription("Clear Raven AI conversation")
+    )
+].map(command => command.toJSON());
+
+async function registerVoiceAICommands() {
+  try {
+    const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
+
+    const route = Routes.applicationGuildCommands(
+  "1524690555966062612",
+  GUILD_ID
+);
+
+const existing = await rest.get(route);
+const current = existing.find(cmd => cmd.name === "voiceai");
+
+if (current) {
+  await rest.patch(
+    Routes.applicationGuildCommand(
+      "1524690555966062612",
+      GUILD_ID,
+      current.id
+    ),
+    { body: voiceAICommands[0] }
+  );
+} else {
+  await rest.post(route, { body: voiceAICommands[0] });
+}
+
+    console.log("RAVEN VOICE AI COMMANDS REGISTERED");
+  } catch (error) {
+    console.error("VOICE AI COMMAND ERROR:", error);
+  }
+}
 client.once("ready", async () => {
     console.log(`Logged in as ${client.user.tag}`);
     console.log("BOT ID:", client.user.id);
+    await registerVoiceAICommands();
 
     try {
         const guild = await client.guilds.fetch(GUILD_ID);
@@ -488,6 +541,57 @@ client.once("ready", async () => {
 
   } catch (error) {
     console.error("TICKET PANEL ERROR:", error);
+  }
+});
+client.on("interactionCreate", async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+  if (interaction.commandName !== "voiceai") return;
+
+  const action = interaction.options.getSubcommand();
+
+  if (!openai) {
+    return interaction.reply({
+      content: "❌ OpenAI API Key غير موجود في Railway Variables.",
+      ephemeral: true
+    });
+  }
+
+  if (action === "start") {
+    if (!interaction.member.voice?.channel) {
+      return interaction.reply({
+        content: "❌ ادخل إلى روم صوتي أولاً.",
+        ephemeral: true
+      });
+    }
+
+    voiceAIActive = true;
+
+    await interaction.reply({
+      content: "🐦 Raven Voice AI is now active. سيتم إعلام الموجودين بأن معالجة الصوت مفعّلة.",
+      ephemeral: true
+    });
+
+    await interaction.member.voice.channel.send(
+      "🎙️ Raven Voice AI مفعّل. سيتم معالجة صوت العضو الذي فعّل الخدمة فقط، ولن يتم حفظ التسجيلات."
+    );
+  }
+
+  if (action === "stop") {
+    voiceAIActive = false;
+
+    await interaction.reply({
+      content: "🛑 تم إيقاف Raven Voice AI. البوت سيبقى في الروم الصوتي.",
+      ephemeral: true
+    });
+  }
+
+  if (action === "clear") {
+    voiceAIContext.delete(interaction.user.id);
+
+    await interaction.reply({
+      content: "🧹 تم مسح سياق محادثتك مع Raven.",
+      ephemeral: true
+    });
   }
 });
 
