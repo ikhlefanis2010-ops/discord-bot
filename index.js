@@ -142,8 +142,34 @@ client.once("ready", async () => {
 connection.receiver.speaking.on("start", userId => {
   if (!voiceAIActive) return;
   if (!voiceAIAllowedUsers.has(userId)) return;
+  if (voiceAIProcessing.has(userId)) return;
 
   console.log("RAVEN: Authorized user started speaking:", userId);
+
+  voiceAIProcessing.add(userId);
+
+  const audioStream = connection.receiver.subscribe(userId, {
+    end: {
+      behavior: EndBehaviorType.AfterSilence,
+      duration: 1000
+    }
+  });
+
+  const chunks = [];
+
+  audioStream.on("data", chunk => {
+    chunks.push(chunk);
+  });
+
+  audioStream.on("end", () => {
+    voiceAIProcessing.delete(userId);
+    console.log("RAVEN: Audio received:", chunks.length, "chunks");
+  });
+
+  audioStream.on("error", error => {
+    voiceAIProcessing.delete(userId);
+    console.error("RAVEN AUDIO ERROR:", error);
+  });
 });
 
 voiceConnection = connection;
